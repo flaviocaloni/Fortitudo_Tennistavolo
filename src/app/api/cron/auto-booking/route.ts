@@ -3,10 +3,20 @@ import { runAutoBookingJob } from "@/lib/services/auto-booking-job";
 
 export const maxDuration = 60;
 
-export async function POST(request: Request) {
-  // Verify Vercel Cron signature
-  const vercelCronHeader = request.headers.get("x-vercel-cron");
-  if (vercelCronHeader !== "true") {
+/**
+ * Vercel Cron chiama la route in GET con `Authorization: Bearer <CRON_SECRET>`
+ * (variabile d'ambiente CRON_SECRET su Vercel). Senza segreto configurato la
+ * route rifiuta ogni chiamata. L'esecuzione manuale da /sys/auto-booking non
+ * passa da qui (server action con controllo superadmin).
+ */
+function isAuthorizedCron(request: Request): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  return request.headers.get("authorization") === `Bearer ${secret}`;
+}
+
+export async function GET(request: Request) {
+  if (!isAuthorizedCron(request)) {
     return new Response("Unauthorized", { status: 401 });
   }
 
