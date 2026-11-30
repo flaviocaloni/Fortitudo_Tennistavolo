@@ -7,6 +7,12 @@ Tutti i cambiamenti significativi del progetto sono documentati in questo file.
 ### 🔐 Sicurezza
 - Migrazioni 0068–0071 applicate: le RPC `delete_championship_match`, `update_attendance_safe`, `auto_book_recurring_slots` e `refresh_championship_standings` non sono più eseguibili senza login; controlli di ruolo interni dove servono. Comportamento per ruolo invariato. Test in `supabase/tests/`.
 - Dipendenze aggiornate: `next` 16.4.6, `nodemailer` 10.6.2, `@types/nodemailer` 8; `npm audit` senza vulnerabilità.
+- Migrazione 0072: `protect_profile_fields` v2 — solo il superadmin gestisce i ruoli admin/superadmin; amatori e agonisti possono modificare solo il proprio nome.
+- Migrazione 0073: trigger `bookings_protect_updates` — amatori e agonisti possono solo cancellare proprie prenotazioni future.
+- Migrazione 0074: RPC con i nomi dei giocatori solo per utenti autenticati.
+- Rimosse le API non usate `/api/internal/process-notifications` e `/api/fitet/debug`.
+- Cron auto-booking in GET con `CRON_SECRET` (variabile da configurare su Vercel).
+- Header HTTP di sicurezza; escape dei valori in email e Telegram; redirect solo verso percorsi interni; link di reset password su `NEXT_PUBLIC_SITE_URL`.
 
 ---
 
