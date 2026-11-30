@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { SupabaseClient } from "@supabase/supabase-js";
 
 export interface EmailPayload {
@@ -17,7 +17,7 @@ interface EmailResult {
   errorCode?: string;
 }
 
-let transporter: nodemailer.Transporter | null = null;
+let transporter: Transporter | null = null;
 
 function initializeTransporter() {
   if (transporter) return transporter;
