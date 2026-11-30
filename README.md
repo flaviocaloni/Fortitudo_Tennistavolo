@@ -66,7 +66,7 @@
 | `amatore` | Calendario, prenotazioni personali, profilo, FAQ, feedback, risultati |
 | `agonista` | Come amatore + pagine campionato (calendario, squadre, classifica, le mie partite, convocazioni) |
 | `admin` | Come agonista + area `/admin/*` |
-| `superadmin` | Tutto, incluse `/sys/*` (auto-booking manuale, stato Google OAuth) e assegnazione ruoli admin/superadmin |
+| `superadmin` | Tutto, incluse `/sys/*` (auto-booking manuale, abilitazione login Google) e assegnazione ruoli admin/superadmin |
 
 Le guardie sono in `src/app/admin/layout.tsx` (`isAdmin`) e `src/app/sys/layout.tsx` (`isSuperAdmin`). La checklist di test per ruolo è nella skill `.claude/skills/test-pagine-ruoli/SKILL.md`.
 
@@ -79,7 +79,7 @@ Le guardie sono in `src/app/admin/layout.tsx` (`isAdmin`) e `src/app/sys/layout.
 - **Frontend:** Next.js 16 App Router (React 19) + TypeScript + Tailwind CSS
 - **Backend:** Server Components, Server Actions, API Routes
 - **Database:** Supabase (PostgreSQL) con RLS
-- **Auth:** Supabase Auth
+- **Auth:** Supabase Auth (email/password, Google opzionale)
 - **Deploy:** Vercel (deploy automatico su push a `main`, cron giornaliero)
 - **Notifiche:** Gmail API (OAuth) + Telegram Bot API
 - **Analytics:** Vercel Analytics
@@ -219,7 +219,7 @@ Le migrazioni sono in `supabase/migrations/` (0001 → 0067) e vanno eseguite **
 | Prenotazione rifiutata | Controllare limite settimanale, chiusure del centro, pubblico dello slot |
 | "Slot al completo" su ricorrente | Verificare che la migrazione 0066 sia applicata |
 | Creazione utente fallisce | Verificare la migrazione 0064 |
-| Email non arriva | Verificare Gmail OAuth in `/sys/google-oauth` |
+| Email non arriva | Verificare le variabili Gmail OAuth (`GMAIL_*`) e `/admin/notifiche` |
 | Statistiche non cambiano dopo SQL manuale | Lo script deve terminare con `commit` |
 
 ---
@@ -231,7 +231,7 @@ Le migrazioni sono in `supabase/migrations/` (0001 → 0067) e vanno eseguite **
 - [ADMIN_REPORTS.md](ADMIN_REPORTS.md) — statistiche e report admin
 - [ROADMAP.md](ROADMAP.md) — lavori aperti
 - [CLAUDE.md](CLAUDE.md) — setup per Claude Code
-- [docs/](docs/) — analisi tecniche (performance, feedback, eliminazione utenti)
+- [docs/](docs/) — analisi tecniche (performance, feedback, eliminazione utenti); documenti storici in [docs/archivio/](docs/archivio/)
 
 ---
 

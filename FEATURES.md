@@ -1,6 +1,6 @@
 # Features Dettagliate — Versione 1.3.0
 
-Documento delle funzionalità implementate con esempi e istruzioni d'uso. Le novità della v1.3.0 sono nelle sezioni [Auto-booking](#auto-booking), [Convocazioni e formazioni](#convocazioni-e-formazioni), [FAQ e feedback](#faq-e-feedback), [Area sistema](#area-sistema-superadmin) e [Statistiche amministrative](#statistiche-amministrative). Gli esempi tabellari sono illustrativi.
+Funzionalità in produzione, verificate sul codice al 2026-11-30. Il documento descrive solo ciò che esiste; i difetti noti sono segnalati come "Nota" e raccolti in fondo.
 
 ---
 
@@ -16,672 +16,233 @@ Documento delle funzionalità implementate con esempi e istruzioni d'uso. Le nov
 8. [Convocazioni e formazioni](#convocazioni-e-formazioni)
 9. [Statistiche](#statistiche)
 10. [FAQ e feedback](#faq-e-feedback)
-11. [Amministrazione Utenti](#amministrazione-utenti)
-12. [Area sistema (superadmin)](#area-sistema-superadmin)
+11. [Notifiche](#notifiche)
+12. [Amministrazione Utenti](#amministrazione-utenti)
+13. [Area sistema (superadmin)](#area-sistema-superadmin)
+14. [Audit Log e Storico](#audit-log-e-storico)
+15. [Sicurezza e RLS](#sicurezza-e-rls)
+16. [Difetti noti](#difetti-noti)
 
 ---
 
 ## Autenticazione
 
-### Registrazione
+### Accesso
 
-**Pagina:** `/login` → Tab "Registrazione"
+**Pagina:** `/login`
 
-**Flusso:**
-1. Email + Password
-2. Seleziona Ruolo: **Agonista** (federato) o **Amatore** (ricreativo)
-3. Compila nome, cognome, telefono
-4. Conferma email
-5. Accesso automatico
+- Email + password (minimo 6 caratteri).
+- "Continua con Google": visibile solo se il superadmin lo abilita in `/sys/google-oauth`.
+- "Password dimenticata?" → `/account/reset-password` (email con link a `/account/password`).
+- Dopo l'accesso si arriva al calendario. Logout con il pulsante "Esci" nella navbar.
+- Cambio password dal profilo (`/account/password`).
+- Tutte le pagine richiedono il login, tranne `/login`, `/privacy`, `/termini`, `/risultati` e le pagine di autenticazione.
 
-**Validazioni:**
-- Email deve essere unica
-- Password min 8 caratteri
-- Email validato tramite Supabase Auth
+### Creazione account
 
-### Login
+- Non c'è registrazione self-service: il login indica di contattare il club.
+- L'admin crea gli account in `/admin/utenti` → "Registra nuovo utente": nome e cognome, email, password iniziale, profilo, limite settimanale (1–3). L'account è attivo subito (email già confermata).
+- Un primo accesso con Google (se abilitato) crea il profilo come **Amatore** con limite 1.
 
-**Opzioni:**
-1. Email + Password (email verificata)
+### Ruoli
 
-**Note:**
-- Sessione persiste 7 giorni (default Supabase)
-- Logout disponibile nel menu navbar
-- Recupero password via email
+| Ruolo | Accesso |
+|---|---|
+| **Amatore** | Calendario, prenotazioni personali, profilo, statistiche personali, FAQ, feedback, campionato in consultazione |
+| **Agonista** | Come amatore + "Le mie partite", dichiarazione presenze |
+| **Admin** | Come agonista + area `/admin/*` |
+| **Superadmin** | Tutto, incluse `/sys/*`; assegna i ruoli admin e superadmin |
 
-### Ruoli Iniziali
-
-- **Agonista:** Registrazione self-service
-- **Amatore:** Registrazione self-service
-- **Admin:** Creato manualmente via SQL da superadmin
-- **Superadmin:** Creato manualmente via SQL (limite 1-2 per club)
+- Amatore e agonista sono assegnati dall'admin.
+- Admin e superadmin sono assegnabili solo da un superadmin, modificando il ruolo in `/admin/utenti`. In creazione l'account nasce comunque come amatore: il ruolo va impostato subito dopo.
 
 ---
 
 ## Gestione Stagioni
 
-**Accesso:** Admin + Superadmin only  
 **Pagina:** `/admin/stagioni`
 
-### Creare Stagione
-
-**Form:**
-```
-Nome Stagione: "Autunno 2026"
-Data Inizio: 01/09/2026
-Data Fine: 31/12/2026
-Imposta Come Corrente: [Toggle]
-```
-
-**Logica:**
-- Una sola stagione "corrente" per volta
-- Calendario mostra solo date stagione corrente
-- Prenotazioni vincolate a stagione attiva
-- Slot associati rimangono anche se stagione non corrente
-
-### Modificare Stagione
-
-- Nome, date inizio/fine modificabili
-- Cambio "stagione corrente" aggiorna subito il calendario visibile
-- Storico preservato
-
-### Disattivare Stagione
-
-- Soft delete: rimane nel DB per storico
-- Prenotazioni storiche visibili ma non modificabili
-- Disattivazione non cancella slot
+- **Nuova stagione:** nome (univoco), data inizio, data fine (la fine deve seguire l'inizio).
+- **Modifica:** nome e date di ogni stagione.
+- **Imposta come corrente:** una sola stagione corrente per volta.
+- La stagione corrente determina il periodo navigabile del calendario e gli slot mostrati.
+- Ogni slot appartiene a una stagione; la prenotazione eredita la stagione dello slot.
+- Non sono previste disattivazione o eliminazione di una stagione.
+- Nota: oggi le azioni sulle stagioni sono consentite solo al ruolo admin (il superadmin viene rediretto).
 
 ---
 
 ## Slot e Calendario
 
-**Accesso:** Admin + Superadmin + Utenti (visualizzazione)  
-**Pagine:** 
-- Visualizzazione: `/calendario`
-- Gestione: `/admin/slot`
+**Pagine:** `/calendario-pubblico` (utenti autenticati), `/admin/slot` (gestione).
 
-### Slot Ricorrenti (Settimanali)
+### Tipi di slot (`/admin/slot/nuovo`)
 
-**Creazione (`/admin/slot`):**
+Campi comuni: titolo, ora inizio/fine, destinatari (Misto, Agonisti, Amatori), posti minimi, posti massimi, note, stagione.
 
-```
-Nome: "Allenamento Lunedì"
-Giorno della Settimana: Lunedì
-Ora Inizio: 19:00
-Ora Fine: 20:30
-Capienza: 8
-Data Inizio Validità: 01/09/2026
-Data Fine Validità: 31/12/2026
+- **Ricorrente settimanale:** giorno della settimana, data inizio e fine di validità. Le occorrenze sono calcolate al volo, non salvate.
+- **Extra / evento:** data evento, sede (opzionale), URL (opzionale).
+- **Pizza:** data, numero partecipanti per prenotazione (1–5).
 
-Settore: Tennis
-Serie: A3 (opzionale)
-Note: Allenamento generale
-```
+### Gestione
 
-**Vincoli Settimanali per Ruolo:**
-```
-Agonisti: Max 3 prenotazioni/settimana
-Amatori: Max 2 prenotazioni/settimana
-```
+- `/admin/slot/ricorrenti`, `/admin/slot/eventi` (filtro future/passate/tutte), `/admin/slot/pizza`.
+- Per ogni slot: modifica di tutti i campi, Disattiva/Riattiva, Elimina (definitiva, cancella anche le prenotazioni collegate). Eventi e pizza si possono **clonare**.
+- Uno slot disattivato non compare più nel calendario.
 
-**Calendario Generato Automaticamente:**
-- Istanze create al volo per ogni lunedì tra data inizio e fine
-- Non persistenti in DB (generate dinamicamente)
-- Disattivazione slot → future istanze non mostrate
+### Chiusure del centro (`/admin/slot/chiusure`)
 
-**Modifica Slot Ricorrente:**
-- Nome, capienza, note → affronta solo future istanze
-- Giorno/ora modifica → non permessa (ricrea nuovo slot)
+- Dal / Al (vuoto = un solo giorno) / Motivo; elenco con Elimina.
+- Nel calendario i giorni chiusi mostrano "🔒 Centro chiuso — motivo".
+- Le nuove prenotazioni (anche automatiche) in quei giorni sono rifiutate; quelle già presenti non vengono cancellate.
 
-### Slot Extra / Eventi
+### Visibilità calendario (`/admin/slot/visibilita`)
 
-**Creazione:**
-```
-Nome: "Torneo Estivo"
-Data: 15/09/2026
-Ora Inizio: 10:00
-Ora Fine: 18:00
-Capienza: 32
-Note: Registrazione pre-torneo obbligatoria
-```
+- **Giorni di anticipo:** slot ricorrenti visibili da oggi per N giorni (1–365).
+- **Settimana successiva dal sabato:** la settimana seguente si apre il sabato precedente.
+- Eventi extra e serate pizza futuri sono sempre visibili.
 
-- Singolo evento, non ricorrente
-- Capienza e vincoli personali applicati come slot ricorrenti
-- Non ripete
+### Calendario (`/calendario-pubblico`)
 
-### Chiusure Centro
-
-**Pagina:** `/admin/slot` → Tab "Chiusure Centro"
-
-```
-Data Inizio: 25/12/2026
-Data Fine: 01/01/2027
-Motivo: Chiusura natalizia
-```
-
-**Effetti:**
-- Tutte le istanze slot ricorrenti in questo range → non prenotabili
-- Utenti vedono "Centro Chiuso" nel calendario
-- Prenotazioni esistenti non cancellate
-
-### Visualizzazione Calendario
-
-**Pagina:** `/calendario`
-
-**Modalità Visualizzazione:**
-- Vista Mensile: Grid giorni con slot disponibili
-- Vista Settimanale: Timeline oraria (opzionale)
-
-**Indicatori:**
-- 🟢 Verde: Slot non pieno (click per prenotarsi)
-- 🟡 Giallo: Slot quasi pieno (posti limitati)
-- 🔴 Rosso: Slot pieno o centro chiuso
-- 🔵 Blu: Slot per cui sei già prenotato
-
-**Info Slot (click):**
-```
-Allenamento Lunedì
-Ora: 19:00–20:30
-Capienza: 8/8 (pieno)
-[Prenotati: 7/8]
-[Waiting List: 2]
-
-Posti Disponibili: 0
-Luogo: Palestra X
-Indirizzo: Via Roma 123
-Note: Allenamento avanzato
-```
-
-**Azioni:**
-- ✅ Click slot non pieno → Conferma prenotazione
-- ⏳ Click slot pieno → Iscriviti waiting list
-- ❌ Scarta prenotazione
+- Elenco per giorno, navigazione "Mese precedente / Mese successivo" entro la stagione corrente, da oggi in avanti.
+- Ogni slot mostra titolo, orario, badge destinatari (e "Evento"), note, sede e link per gli eventi.
+- Contatore `occupati/max`: cliccandolo si apre l'elenco partecipanti con contatori amatori/agonisti, tipologia colorata (amatori blu, agonisti rosso), sezioni Confermati e Lista d'attesa.
+- Stato: "✓ Confermato" se è raggiunto il minimo, altrimenti "minimo N per confermare".
+- Pulsanti: **Prenota**, **Prenota in overbooking** (ricorrenti e pizza pieni), **Partecipa** (eventi), **Completo** (evento pieno, disabilitato), **Cancella prenotazione**. Per la pizza si sceglie il numero di persone (1–5).
+- Nei giorni con partite compare il riquadro **CAMPIONATO** (Casa/Trasferta, numero partite) con link a `/calendario-pubblico/campionato/[data]`, che mostra anche i convocati.
+- `/calendario` è una vista equivalente riservata al superadmin; gli altri ruoli vengono rediretti a `/calendario-pubblico`.
 
 ---
 
 ## Prenotazioni
 
-**Accesso:** Tutti gli utenti + Admin (gestione)  
-**Pagine:**
-- Visualizzazione: `/prenotazioni`
-- Gestione admin: `/admin/prenotazioni`
+**Pagine:** `/calendario-pubblico` (prenotazione), `/prenotazioni` (personali), `/admin/prenotazioni` (admin).
 
-### Prenotarsi (Workflow)
+### Prenotarsi
 
-1. **Dal Calendario:**
-   - Vai a `/calendario`
-   - Click su slot disponibile
-   - Popup di conferma
-   - Click "Prenota"
-   - ✅ Notifica: "Prenotazione confermata"
+1. Da `/calendario-pubblico`, pulsante Prenota/Partecipa sullo slot.
+2. La prenotazione è registrata subito; eventuali errori compaiono in un banner.
 
-2. **Validazioni Applicate:**
-   - ✅ Capienza slot
-   - ✅ Ruolo compatibile
-   - ✅ Limite settimanale rispettato
-   - ✅ Non nel passato (amatori/agonisti)
-   - ✅ Centro non chiuso
+**Controlli (trigger `check_booking_valid`, migrazione 0066):**
+- slot attivo e data coerente con lo slot;
+- centro non chiuso ("Centro chiuso: motivo");
+- destinatari compatibili con il ruolo ("Slot riservato agli agonisti/amatori");
+- limite settimanale personale, solo per gli slot ricorrenti ("Limite settimanale raggiunto");
+- capienza: evento pieno → "Slot al completo"; ricorrente o pizza pieno → prenotazione in overbooking;
+- una sola prenotazione attiva per utente, slot e data.
 
-3. **Errori:**
-   - ❌ "Slot pieno" → vai waiting list
-   - ❌ "Limite settimanale superato" → scegli altra data
-   - ❌ "Centro chiuso" → non prenotabile
+Il ruolo admin è esente dai controlli su destinatari e limite.
 
-### Prenotazioni Personali
+### Le mie prenotazioni (`/prenotazioni`)
 
-**Pagina:** `/prenotazioni`
+- **Prossime:** data, slot, orario, pulsante Cancella.
+- **Storico:** pulsante "Visualizza storico (N)"; prenotazioni passate o cancellate con badge Completata/Cancellata.
+- Le prenotazioni passate non si possono cancellare (solo l'admin).
 
-**Sezione "Prossime" (Elenco):**
-```
-| Data | Ora | Slot | Capienza | Stato |
-|------|-----|------|----------|-------|
-| 09/09 | 19:00–20:30 | Allenamento Lunedì | 8/8 | ✅ Confermato |
-| 10/09 | 18:00–19:00 | Torneo | 32/32 | ⏳ Waiting List |
-```
+### Overbooking e lista d'attesa
 
-**Azioni per Prenotazione Futura:**
-- ❌ Cancella (libera un posto per waiting list)
-- 📝 Modifica (se admin)
+- Sugli slot ricorrenti e pizza pieni si può prenotare in overbooking: la prenotazione resta nella "Lista d'attesa" visibile nell'elenco partecipanti.
+- Quando un confermato cancella, il primo in lista d'attesa (ordine di prenotazione) diventa confermato automaticamente (migrazione 0018). Non viene inviata alcuna notifica.
+- Gli eventi non hanno lista d'attesa.
 
-**Azioni per Prenotazione Passata:**
-- 👁️ Visualizza (storico)
-- 📊 Statistiche (partecipazione, ecc)
+### Gestione admin (`/admin/prenotazioni`)
 
-### Storico Prenotazioni
-
-**Tab "Storico":**
-- Elenco tutte prenotazioni passate
-- Filtri: stagione, mese, slot
-- Esportazione dati (CSV opzionale)
-
-### Overbooking e Waiting List
-
-**Scenario: Slot Pieno**
-1. Utente click slot pieno
-2. Messaggio: "Slot pieno. Desideri iscriverti alla waiting list?"
-3. Click ✅ → Posizionato in lista (ordine FIFO)
-4. Visualizzazione: "⏳ Waiting List #3 of 5"
-
-**Auto-Promozione:**
-1. Qualcuno cancella prenotazione
-2. Sistema sposta utente #1 della waiting list → prenotazione confermata
-3. Email notifica (quando implementate) con nuovo orario
-
-**Gestione Waiting List:**
-- Nessun limite su lunghezza
-- Ordine FIFO (primo arrivato primo promosso)
-- Utente può cancellarsi dalla WL
-- Admin può rimuovere utenti dalla WL
-
-### Gestione Prenotazioni (Admin)
-
-**Pagina:** `/admin/prenotazioni`
-
-**Tabella Completa:**
-```
-| Data | Utente | Slot | Stato | Azioni |
-|------|--------|------|-------|--------|
-| 09/09 | Mario Rossi | Allenamento | Confermato | 🗑️ Modifica Cancella |
-```
-
-**Filtri:**
-- Data (da/a)
-- Utente (ricerca nome/email)
-- Slot
-- Stato: confermato, waiting list, cancellato
-- Stagione
-
-**Azioni:**
-- ✏️ **Modifica:** Cambio data/slot per utente (vincoli bypassati)
-- 🗑️ **Cancella:** Rimuovi prenotazione
-- 📋 **Duplica:** Copia prenotazione per altra data
-- ⏳ **Waiting List:** Visualizza/gestisci lista d'attesa
+- Tabella delle prenotazioni **attive**: data evento, data registrazione, slot, utente, ruolo; colonne ordinabili.
+- Filtri: data evento (da/a), data registrazione (da/a), slot, ruolo, utente (ricerca con selezione multipla).
+- Azione: **Cancella** (oggi disponibile solo al ruolo admin).
 
 ---
 
 ## Auto-booking
 
 **Pagine:** `/calendario/auto-booking` (utente), `/sys/auto-booking` (superadmin).
+
 - Il superadmin abilita la funzione per singoli utenti.
 - L'utente sceglie gli slot ricorrenti da prenotare in automatico.
 - Il job (`src/lib/services/auto-booking-job.ts`) crea le prenotazioni su oggi + 30 giorni, senza duplicati.
 - Esecuzione: cron Vercel giornaliero alle 10:00 UTC, oppure pulsante "Esegui ora" in `/sys/auto-booking` con riepilogo (utenti, create, già presenti, fallite, errori).
-- Le regole di `check_booking_valid` valgono anche qui: limite settimanale, chiusure del centro, pubblico dello slot, overbooking.
+- Valgono le stesse regole di `check_booking_valid`: limite settimanale, chiusure, destinatari, overbooking.
 
 ---
 
 ## Profilo Utente
 
-**Pagina:** `/profilo`  
-**Accesso:** Tutti gli utenti
+**Pagina:** `/profilo`
 
-### Dati Base
-
-**Visualizzazione:**
-```
-Nome: Mario
-Cognome: Rossi
-Email: mario@example.com
-Telefono: +39 123 456 789 [✏️ Modifica]
-Ruolo: Agonista
-Data Registrazione: 01/01/2026
-Squadra Campionato: Fortitudo A [✏️ Admin only]
-```
-
-**Modifica Personale:**
-- Utente può modificare: nome, cognome, telefono
-- Non può modificare: email, ruolo
-- Click ✏️ → form inline, salva con server action
-
-### Certificato Medico
-
-**Stato Badge:**
-- 🟢 **Valido:** Scadenza > 30 giorni
-- 🟡 **In Scadenza:** Scadenza tra 0–30 giorni
-- 🔴 **Scaduto:** Scadenza < oggi
-
-**Visualizzazione:**
-```
-Certificato Medico
-Stato: 🟢 Valido
-Scadenza: 15/12/2026
-Documento: [Visualizza] [Scarica]
-Caricato da: Admin (15/06/2026)
-```
-
-**Modifica (Admin Only):**
-- Click ✏️ → form:
-  - Data scadenza (picker)
-  - Note (textarea)
-  - Carica documento (file)
-- Salva → audit log traccia modifica
-
-### Tessera FITET
-
-**Visibile per:** Agonisti  
-**Visualizzazione:**
-```
-Tessera FITET
-Numero Tessera: 12345678
-Federazione: FITET (ITA)
-Data Registrazione: 01/01/2026
-[✏️ Modifica (Admin only)]
-```
-
-**Modifica (Admin Only):**
-- Numero tessera (text input)
-- Data aggiornamento (auto = today)
-- Salva → audit log
-
-### Preferenze Notifiche
-
-**In Sviluppo** (v1.1.0)
-
-Quando implementate:
-```
-Ricevi Notifiche Email
-[✓] Conferma Prenotazione
-[✓] Reminder 24h prima
-[ ] Cambio Presenze Campionato
-[✓] Promozione Waiting List
-```
+- **Dati account:** email, profilo (ruolo), limite settimanale, data di registrazione, ultimo accesso. Ruolo e limite sono assegnati dall'admin.
+- **Nome visualizzato:** l'utente può modificare solo "Nome e cognome".
+- **Certificato medico:** badge **Valido**, **Scade tra N gg** (entro 30 giorni), **Scaduto**, **Non inserito**, con data di scadenza. La data è gestita dall'admin in `/admin/utenti`.
+- **Dati agonista** (solo agonisti): Campionato - Squadra, Girone, Serie (dalle squadre del campionato), numero tessera FITET (gestita dall'admin).
+- Pulsanti **Cambia password** e **Auto-Booking** (se abilitato).
+- Non ci sono preferenze di notifica personali: le notifiche si configurano in `/admin/notifiche`.
 
 ---
 
 ## Campionati
 
-**Accesso:**
-- Visualizzazione: Tutti (pubblico)
-- Gestione: Admin + Superadmin only
+**Accesso:** utenti autenticati (consultazione); admin e superadmin (gestione).
 
-### Pagine Pubbliche
+### Pagine utente
 
-#### `/campionato` — Hub Campionato
+- **`/campionato`:** campionato corrente con conteggi Squadre, Programmate, Completate. Link a Squadre, Classifica e Risultati, Calendario partite, Convocazioni; per gli agonisti anche "Le mie partite".
+- **`/campionato/[id]/squadre`:** card per squadra (nome, serie, girone) → dettaglio.
+- **`/campionato/[id]/squadra/[teamId]`:** stato squadra, giocatori (nome, ruolo, dal), prossime partite e partite passate con risultato.
+- **`/campionato/[id]/classifica`:**
+  - "Squadre - Link FITET": classifica, risultati e atleti dal portale FITET in finestra, più il PDF del calendario (serve il codice CAM della squadra);
+  - "Classifica Squadre": posizione, squadra, serie, girone, partite, V, S, punti;
+  - "Risultati Partite": data, squadra, risultato, avversario, tipo, punti.
+- **`/campionato/[id]/calendario`:** tabella partite con filtri (squadra, avversario, serie, girone, tipo, casa/trasferta, stato); "Dettagli" apre una finestra con i giocatori e la loro presenza. L'agonista può indicare "Parteciperò" o "Rinuncia".
+- **`/campionato/[id]/partita/[matchId]`:** dati partita, conteggio presenti/assenti, elenco presenze. L'agonista della squadra può confermare o rimuovere la presenza fino all'inizio della partita.
+- **`/campionato/[id]/le-mie-partite`** (agonisti): partite delle proprie squadre con "Dichiara Presenza/Assenza".
+- **`/risultati`** (beta): ricerca atleti FITET.
 
-**Visualizzazione:**
-```
-Campionato in Corso
-Autunno 2026 — Serie A3
+### Pagine amministrazione
 
-[Squadre: 6]  [Programmate: 12]  [Completate: 5]
+- **`/admin/campionato`:** crea campionato (stagione, nome; uno per stagione), elenco con stato, "Imposta in corso", Modifica.
+- **`/admin/campionato/[id]`:** stagione, nome, stato (Draft, Attivo, Chiuso); elenco squadre; schede Squadre, Partite, Formazioni.
+- **`/admin/campionato/[id]/squadre`** → **`/squadre/[teamId]`:** modifica nome, serie (D3, D2, D1, A2, A1) e girone; Disattiva Squadra; aggiungi agonista; rimuovi giocatore.
+- **`/admin/campionato/[id]/partite`:**
+  - Crea partita: squadra, avversario, società avversaria, tipo (Singola, Andata, Ritorno), sede (Casa, Trasferta), data e ora, luogo, note.
+  - Tabella ordinabile per colonna, con Gestisci ed Elimina.
+  - Link a Formazioni, Import/Export, Classifica.
+- **`/admin/campionato/[id]/partite/[matchId]`:**
+  - **Risultato:** punteggio nostro e avversario (0–7), la somma deve essere 7; la partita passa a Completata e la classifica si ricalcola.
+  - **Modifica Partita**, compreso l'indirizzo.
+  - **Gestione Presenze:** Presente/Assente per giocatore (di default tutti presenti).
+  - Colonna **Convoca** e formazioni (vedi sezione successiva).
+- **`/admin/campionato/[id]/partite/import-export`:** export CSV di tutte le partite; import da CSV incollato (Squadra*, Avversario*, Data e Ora*, Tipo Gara, Sede, Luogo, Indirizzo, Società Avversaria, Note) con anteprima e controllo errori.
+- **`/admin/campionato/[id]/classifica`:** stessa vista della classifica utente.
 
-[La tua squadra (se agonista)]
-Nome: Fortitudo A
-Serie: A3, Girone 1
-[👉 Visualizza squadra e partite]
-
-[Navigazione]
-👥 Visualizza tutte le squadre
-📊 Classifica e Risultati
-📅 Calendario partite
-```
-
-#### `/campionato/[id]/squadre` — Squadre
-
-**Tabella:**
-```
-| Pos | Nome Squadra | Serie | Girone | Giocatori | Azioni |
-|-----|--------------|-------|--------|-----------|--------|
-| 1   | Fortitudo A  | A3    | 1      | 4         | 👁️ Dettagli |
-| 2   | Altro Team   | A3    | 1      | 4         | 👁️ Dettagli |
-```
-
-**Click Dettagli:**
-```
-Fortitudo A
-Serie: A3, Girone 1
-Stato: Attiva
-
-Giocatori (4):
-- Samuele Bosetti (numero tessera: xxx)
-- Giulia Neodo
-- Rebecca Barone
-- Flavio Caloni
-```
-
-#### `/campionato/[id]/classifica` — Classifica
-
-**Tabella Squadre:**
-```
-| Pos | Squadra | Serie | Girone | Partite | Vittorie | Sconfitte | Punti |
-|-----|---------|-------|--------|---------|----------|-----------|-------|
-| 1   | Fortitudo A | A3 | 1 | 5 | 4 | 1 | 12 |
-| 2   | Altro Team | A3 | 1 | 5 | 3 | 2 | 9 |
-```
-
-**Tabella Risultati:**
-```
-| Data | Squadra | Risultato | Avversario | Tipo | Punti |
-|------|---------|-----------|------------|------|-------|
-| 05/09 | Fortitudo A | 7-4 | Altro Team | Singola | 3 |
-| 03/09 | Fortitudo A | 5-6 | Team X | Singola | 0 |
-```
-
-#### `/campionato/[id]/calendario` — Calendario Partite
-
-**Vista Timeline:**
-```
-📅 Settembre 2026
-├─ 05/09 ore 19:00 → Fortitudo A vs Altro Team (Serie A3, Girone 1)
-│  Tipo: Singola | Sede: Casa | Luogo: Palestra X
-│  Risultato: 7-4 (Completata) | Punti: 3
-├─ 10/09 ore 20:00 → Fortitudo A vs Team Y (Serie A3, Girone 1)
-│  Tipo: Andata | Sede: Trasferta
-│  Risultato: — (Programmata) | [👁️ Visualizza Dettagli]
-```
-
-### Pagine Amministrazione
-
-#### `/admin/campionato` — Gestisci Campionati
-
-**Tabella:**
-```
-| Nome | Stagione | Serie | Stato | Squadre | Azioni |
-|------|----------|-------|-------|---------|--------|
-| Autunno 2026 | Autunno 2026 | A3 | In Corso | 6 | 👁️ Modifica |
-```
-
-**Click Modifica:**
-- Nome, stagione, serie (read-only dopo creazione)
-- Disattiva campionato (soft delete)
-- Accesso a: Squadre, Partite, Classifica
-
-#### `/admin/campionato/[id]/squadre` — Gestisci Squadre
-
-**Tabella Squadre:**
-```
-| Squadra | Girone | Giocatori | Stato | Azioni |
-|---------|--------|-----------|-------|--------|
-| Fortitudo A | 1 | 4 | Attiva | ✏️ 🔴 |
-```
-
-**Click ✏️ (Modifica Squadra):**
-
-**Form:**
-```
-Nome Squadra: Fortitudo A
-Girone: 1
-Stato: Attiva [Disattiva Squadra] (rosso)
-
-Giocatori Assegnati (4):
-├─ Samuele Bosetti (active) [Rimuovi]
-├─ Giulia Neodo (active) [Rimuovi]
-├─ Rebecca Barone (active) [Rimuovi]
-└─ Flavio Caloni (active) [Rimuovi]
-
-Aggiungi Giocatore:
-[Dropdown: Agonisti Non Assegnati ▼]
-→ Scegliete da lista giocatori senza squadra
-[+ Aggiungi]
-```
-
-**Azioni:**
-- ✏️ Nome/girone modifica
-- 🔴 **Disattiva Squadra:** Soft delete, non rimuove giocatori
-- ➕ **Aggiungi Giocatore:** Dropdown agonisti non assegnati
-- 🗑️ **Rimuovi Giocatore:** Unlink da squadra (rimane agonista)
-
-#### `/admin/campionato/[id]/partite` — Gestisci Partite
-
-**Creazione Partita:**
-
-**Form:**
-```
-Squadra: [Dropdown] *
-Avversario: [Text] * (es: "Squadra XYZ")
-Società Avversaria: [Text] (opzionale)
-
-Tipo Gara: [Singola/Andata/Ritorno] *
-Sede: [Casa/Trasferta] *
-Data e Ora: [DateTime] *
-
-Luogo: [Text] (opzionale, es: "Palestra X")
-Indirizzo: [Text] (opzionale)
-Note: [Textarea]
-
-[🔵 Crea Partita]
-```
-
-**Tabella Partite Esistenti:**
-```
-| Data | Squadra | Serie | Girone | Avversario | Tipo | Stato | Azioni |
-|------|---------|-------|--------|------------|------|-------|--------|
-| 05/09 | Fortitudo A | A3 | 1 | Altro Team | Singola | Completata | Gestisci |
-| 10/09 | Fortitudo A | A3 | 1 | Team X | Andata | Programmata | Gestisci 🗑️ |
-```
-
-**Ordinamento:** Sortable per colonna (click intestazione)
-
-**Click "Gestisci":**
-→ Vai a `/admin/campionato/[id]/partite/[matchId]`
-
-#### `/admin/campionato/[id]/partite/[matchId]` — Dettagli Partita
-
-**INFO PARTITA (Read-Only):**
-```
-Fortitudo A vs Altro Team
-Data: 05/09/2026 ore 19:00
-Tipo: Singola | Sede: Casa (Palestra X)
-Indirizzo: Via Roma 123
-Note: Partita amichevole preparazione
-```
-
-**MODIFICA PARTITA (Separato da Risultato):**
-
-**Form:**
-```
-Squadra: [Dropdown squadre attive]
-Avversario: [Text]
-Società Avversaria: [Text] (opzionale)
-
-Tipo Gara: [Singola/Andata/Ritorno]
-Sede: [Casa/Trasferta]
-Data e Ora: [DateTime]
-
-Luogo: [Text] (opzionale)
-Indirizzo: [Text] (opzionale)
-Note: [Textarea]
-
-[🔵 Salva Modifiche]
-```
-
-**MODIFICA RISULTATO:**
-
-**Form:**
-```
-Punteggio Nostro: [0-7 Dropdown]
-Punteggio Avversario: [0-7 Dropdown]
-
-Validazione: Somma must = 7 (altrimenti ❌ "Errore: punteggio invalido")
-
-[🟢 Aggiorna Risultato]
-```
-
-**Scoring Automatico:**
-```
-7, 6, 5 → 3 punti
-4 → 2 punti
-3 → 1 punto
-2, 1, 0 → 0 punti
-```
-
-**GESTIONE PRESENZE:**
-
-**Tabella Giocatori:**
-```
-| Giocatore | Status |
-|-----------|--------|
-| Samuele Bosetti | [Presente/Assente Toggle] |
-| Giulia Neodo | [Presente/Assente Toggle] |
-| Rebecca Barone | [Presente/Assente Toggle] |
-| Flavio Caloni | [Presente/Assente Toggle] |
-```
-
-- Default: "Presente" per squadra
-- Admin/Superadmin click toggle → Presente ↔ Assente
-- Salva automatico
-
-**NAVIGAZIONE:**
-- [← Torna a Partite]
-- [🔵 Visualizza Classifica] (top right)
+**Punti in classifica:** vittoria 7-0, 6-1, 5-2 → 3 punti; 4-3 → 2 punti; sconfitta → 0.
 
 ---
 
 ## Convocazioni e formazioni
 
-**Pagine:** `/campionato/convocazioni` (utenti autenticati), dettaglio partita admin `/admin/campionato/[id]/partite/[matchId]`, `/admin/campionato/[id]/partite/formazioni`.
+**Pagine:** `/campionato/convocazioni` (utenti autenticati), dettaglio partita admin, `/admin/campionato/[id]/partite/formazioni`.
+
 - **Convocazioni** per partita (tabella `championship_match_convocations`).
 - Pagina convocazioni: prossima partita per squadra, ordinata per data e serie, con convocati e formazioni.
 - **Formazioni** (`championship_match_lineups`): lettera A, B, C, Riserva 1 (R1), Riserva 2 (R2) e doppio; copia dalla partita precedente.
-- Nomi di convocati e formazioni visibili a tutti gli utenti autenticati tramite RPC `SECURITY DEFINER` (la RLS di `profiles` li nasconderebbe).
+- Nomi di convocati e formazioni visibili agli utenti autenticati tramite RPC `SECURITY DEFINER`.
 - Riepilogo convocazioni inviabile su Telegram dall'area admin.
-- Convocati mostrati anche nella vista giornata del calendario pubblico (`/calendario-pubblico/campionato/[date]`).
 - Impostazione **campionato corrente** con scorciatoia nell'area admin.
 
 ---
 
 ## Statistiche
 
-**Accesso:**
-- Personali: Tutti
-- Amministrative: Admin + Superadmin
-
-### Statistiche Personali
+### Statistiche personali
 
 **Pagina:** `/statistiche`
 
-**Card 1: Questa Stagione**
-```
-Prenotazioni: 12
-Cancellazioni: 2
-Tasso Partecipazione: 85%
-Slot Preferito: Lunedì 19:00 (5 volte)
-```
+- Filtro stagione (default la corrente, oppure "Tutte le stagioni").
+- Card: **Questa settimana** (dall'inizio settimana in poi), **Questo mese**, **Anno**, **Cancellate** nell'anno.
+- **Andamento mensile:** grafico a barre delle prenotazioni non cancellate per mese dell'anno in corso.
 
-**Card 2: Andamento Mensile (Grafico)**
-```
-[Grafico lineare mese/prenotazioni]
-Set: 5, Ott: 8, Nov: 7, Dic: 4
-```
+### Statistiche amministrative
 
-**Card 3: Prenotazioni per Slot**
-```
-| Slot | Prenotazioni | % |
-|------|--------------|---|
-| Lunedì 19:00 | 5 | 42% |
-| Martedì 18:00 | 4 | 33% |
-| Giovedì 20:00 | 3 | 25% |
-```
-
-**Filtri:**
-- Stagione: [Dropdown tutte stagioni]
-- [Aggiorna Dati]
-
-### Statistiche Amministrative
-
-**Pagina:** `/admin/statistiche`
-
-La pagina è un hub con un box per sezione:
+**Pagina:** `/admin/statistiche` — hub con un box per sezione:
 
 | Sezione | Pagina | Contenuto |
 |---|---|---|
@@ -704,32 +265,18 @@ La pagina è un hub con un box per sezione:
 
 **Eventi extra (beta):** riepilogo per categoria (open day e torneo riconosciuti dal titolo, pizzata = slot PIZZA) e tabella eventi con partecipanti, capienza, % riempimento, annullate e overbooking.
 
-**Certificati Medici — esempio report:**
-```
-Validi: 45 (90%)
-In Scadenza (0–30 giorni): 3 (6%)
-Scaduti: 2 (4%)
-
-Scaduti:
-├─ Mario Verdi (scaduto 15/08/2026) [⚠️]
-└─ Anna Neri (scaduto 30/08/2026) [⚠️]
-
-In Scadenza:
-├─ Luca Russo (scade 10/09/2026)
-├─ Francesca Marini (scade 12/09/2026)
-└─ Paolo Gallo (scade 20/09/2026)
-```
+Dettagli in [ADMIN_REPORTS.md](ADMIN_REPORTS.md).
 
 ---
 
 ## FAQ e feedback
 
 ### FAQ
-**Pagina:** `/faq` — domande e risposte filtrate per ruolo (amatore, agonista, admin), incluse le voci su feedback e riserve R1/R2.
+**Pagina:** `/faq` — domande e risposte filtrate per ruolo, incluse le voci su feedback e riserve R1/R2.
 
 ### Feedback utenti
 **Pagine:** `/feedback` (utente), `/admin/feedback` e `/admin/feedback/configurazione` (admin).
-- Pollice su/giù con nota facoltativa, da qualsiasi pagina tramite widget.
+- Pollice su/giù con nota facoltativa, tramite widget.
 - Categorie: Bug, Risultato inatteso, Suggerimento, Altro (classificazione automatica per parole chiave, modificabile dall'admin).
 - Stati: Nuovo, Visto, Risolto, Archiviato (archiviati nascosti di default).
 - Limite di 10 feedback all'ora per utente.
@@ -738,155 +285,34 @@ In Scadenza:
 
 ---
 
+## Notifiche
+
+**Pagine:** `/admin/notifiche`, `/admin/campionato-notifiche`.
+
+- **Rimozione presenza campionato:** email (Gmail) e Telegram ai destinatari configurati.
+- **Prenotazione evento:** codice presente, invio email in attesa della configurazione Gmail OAuth (vedi `DEVELOPMENT_STATUS_NOTIFICHE.md`).
+- Canali attivabili e messaggio di prova Telegram dall'area admin.
+
+---
+
 ## Amministrazione Utenti
 
-**Pagina:** `/admin/utenti`  
-**Accesso:** Admin + Superadmin
+**Pagina:** `/admin/utenti` (admin e superadmin)
 
-### Ricerca e Filtri
+### Panoramica e ricerca
+- Card con il numero di Admin, Agonisti e Amatori (cliccabili come filtro) e la suddivisione per limite settimanale.
+- Ricerca per nome o email. L'elenco compare dopo una ricerca o un clic su una card.
 
-**Ricerca:**
-```
-Ricerca per Nome/Email: [mario]
-Ruolo: [All/Agonista/Amatore/Admin]
-Stato: [Attivo/Disattivato]
-[🔍 Cerca]
-```
+### Scheda utente
+- Nome, email, provider di accesso, "email non confermata", "Accesso disattivato", data di registrazione, ultimo accesso, badge certificato.
+- Campi modificabili: nome, email, ruolo, limite settimanale (1–3), scadenza certificato; per gli agonisti anche la tessera FITET. Squadra, girone e serie sono in sola lettura (vengono dalle squadre del campionato).
+- Solo il superadmin può assegnare i ruoli admin e superadmin.
 
-### Tabella Utenti
-
-```
-| Nome | Email | Ruolo | Stato | Certificato | Tessera | Squadra | Azioni |
-|------|-------|-------|-------|-------------|---------|---------|--------|
-| Mario Rossi | mario@ex.com | Agonista | Attivo | 🟢 Valido | 12345 | Fortitudo A | ✏️ 🔐 🗑️ |
-| Elena Bianchi | elena@ex.com | Amatore | Disattivo | 🟡 Scadenza | — | — | ✏️ 🔓 🗑️ |
-```
-
-**Icone Azioni:**
-- ✏️ Modifica profilo
-- 🔐 Disattiva accesso
-- 🔓 Riattiva accesso
-- 🗑️ Elimina utente
-
-### Modifica Profilo
-
-**Form (✏️):**
-```
-Nome: [Text] ✏️
-Cognome: [Text] ✏️
-Email: [Text] (read-only)
-Telefono: [Text] ✏️
-
-Ruolo: [Agonista/Amatore/Admin] ✏️
-Squadra: [Dropdown squadre attive] ✏️
-
-Certificato Medico:
-  Data Scadenza: [Picker] ✏️
-  Note: [Textarea] ✏️
-  [⬆️ Carica Documento]
-
-Tessera FITET (Agonisti):
-  Numero: [Text] ✏️
-  Data Aggiornamento: [Auto = today]
-
-[🔵 Salva Modifiche] [Annulla]
-```
-
-**Audit Log:**
-- Traccia ogni modifica
-- Chi, quando, cosa cambiato
-
-### Disattivazione/Riattivazione
-
-**Click 🔐 (Disattiva):**
-```
-⚠️ Disattiva Accesso
-
-Questo disattiverà il login per: mario@ex.com
-
-I dati rimangono:
-✅ Storico prenotazioni
-✅ Statistiche
-✅ Account (recoverable)
-
-[Continua] [Annulla]
-```
-
-**Risultato:**
-- ✅ Campo `active = false` in DB
-- 🔴 Utente non può loginare
-- 🟢 Dati storici preservati
-- 👁️ Tabella mostra "Disattivato"
-
-**Click 🔓 (Riattiva):**
-- ✅ Campo `active = true`
-- 🟢 Utente può loginare
-- 🟢 Dati storici intatti
-
-### Eliminazione Utente
-
-**Click 🗑️ (Elimina):**
-
-```
-⚠️ ELIMINAZIONE DEFINITIVA
-
-Questa azione è IRREVERSIBILE.
-
-Verranno eliminati:
-❌ Account e profilo
-❌ Tutte le prenotazioni
-❌ Storico e statistiche
-✅ Audit log rimane (per compliance)
-
-Per continuare:
-☐ Confermo eliminazione di mario@ex.com [Obbligatorio]
-
-[🔴 Elimina Definitivamente] [Annulla]
-```
-
-**Requisiti:**
-- Checkbox deve essere checked
-- Conferma 2x (sicurezza)
-
-**Risultato:**
-- Hard delete: account, profilo, prenotazioni rimossi
-- Audit log: registra DELETE action
-- Email: opzionale notifica utente
-
----
-
-## Audit Log e Storico
-
-**Accesso:** Superadmin only  
-**Logica:** Tracciamento automatico di tutte le azioni
-
-### Azioni Tracciate
-
-| Azione | Tabella | Chi | Quando | Cosa |
-|--------|---------|-----|--------|------|
-| CREATE prenotazione | bookings | Mario | 01/09 19:30 | Slot = Lunedì 19:00 |
-| UPDATE certificato | profiles | Admin | 02/09 10:00 | Scadenza: 15/12/2026 |
-| DELETE prenotazione | bookings | Admin | 03/09 15:00 | Motivo: User requested |
-
----
-
-## Sicurezza e RLS
-
-### Row Level Security (RLS)
-
-Tutte le query client-side rispettano RLS policies:
-
-- **profiles:** Utente vede solo proprio profilo + admin info pubbliche
-- **bookings:** Utente vede solo proprie prenotazioni
-- **championship_teams:** Pubblico read, modifica admin-only
-- **championship_matches:** Pubblico read, modifica admin-only
-
-### Admin Client
-
-Alcune operazioni admin usano **service role key** per bypass RLS:
-- Creazione/modifica prenotazioni passate
-- Modifica certificati/tessera utenti
-- Gestione campionati
+### Azioni
+- **Imposta password** (minimo 6 caratteri) e **Invia reset password**.
+- **Disattiva / Riattiva accesso:** blocca il login su Supabase Auth e imposta `is_active`; i dati restano.
+- **Elimina utente:** casella di conferma obbligatoria; non si può eliminare il proprio account. Oggi l'eliminazione fallisce per vincoli di chiave esterna ([docs/eliminazione-utenti.md](docs/eliminazione-utenti.md)): usare la disattivazione.
+- **Registra nuovo utente:** vedi [Autenticazione](#autenticazione).
 
 ---
 
@@ -894,8 +320,45 @@ Alcune operazioni admin usano **service role key** per bypass RLS:
 
 **Pagine:** `/sys`, `/sys/auto-booking`, `/sys/google-oauth`. Accesso solo superadmin (`src/app/sys/layout.tsx`).
 - Esecuzione manuale del job auto-booking.
-- Stato dell'autorizzazione Google OAuth per l'invio email.
+- Abilitazione del login con Google (pulsante "Continua con Google" nella pagina di login).
 - Il superadmin può assegnare i ruoli admin e superadmin e modificare il limite settimanale (migrazione 0063).
+
+---
+
+## Audit Log e Storico
+
+Non esiste una pagina di consultazione. Il database registra automaticamente, tramite trigger:
+
+- `booking_history`: creazione, cancellazione e modifica delle prenotazioni, con autore e data;
+- `championship_audit`, `championship_team_audit`, `championship_team_player_audit`, `championship_match_audit`: modifiche a campionati, squadre, giocatori e partite;
+- `championship_attendance_history`: cambi di presenza;
+- `notification_audit`: modifiche alla configurazione delle notifiche.
+
+Le modifiche ai profili (ruolo, certificato, tessera) non sono tracciate.
+
+---
+
+## Sicurezza e RLS
+
+- **profiles:** ogni utente legge e aggiorna solo il proprio profilo; ruolo e limite sono protetti da trigger (solo admin e superadmin). I nomi di partecipanti, giocatori e convocati arrivano tramite RPC `SECURITY DEFINER`.
+- **bookings:** l'utente vede e gestisce le proprie prenotazioni; i conteggi arrivano da `slot_occupancy`, i nomi da `get_slot_participants`.
+- **training_slots, club_closures, seasons, app_settings, campionati, squadre, partite, classifica:** lettura per utenti autenticati, scrittura per admin.
+- Le policy di scrittura controllano il ruolo `admin`: diverse pagine admin usano il client **service role** (solo lato server).
+- Pagine protette: `/admin/*` (admin e superadmin), `/sys/*` (solo superadmin); il middleware rimanda al login chi non è autenticato.
+
+---
+
+## Difetti noti
+
+Emersi durante la verifica del documento; non ancora corretti.
+
+- Il superadmin è trattato come utente normale in alcuni punti che controllano `role = 'admin'` esatto: azioni stagioni, cancellazione da `/admin/prenotazioni`, esenzioni di `check_booking_valid`, policy RLS di scrittura usate dal client di sessione.
+- Creando un utente con ruolo Admin o Superadmin, l'account nasce amatore (`handle_new_user` accetta solo agonista/amatore): il ruolo va corretto dopo.
+- `createMatch` non salva il campo "Indirizzo" inserito in creazione; si salva modificando la partita.
+- Il box "La tua squadra" in `/campionato` confronta `profiles.squadra` (nome) con l'id squadra: probabilmente non compare mai (da verificare).
+- La card "Questa settimana" in `/statistiche` include anche le prenotazioni future oltre la settimana corrente.
+- Un admin che salva la scheda di un superadmin potrebbe declassarlo, perché l'opzione superadmin non è nella tendina dell'admin (da verificare).
+- Eliminazione utenti bloccata da vincoli di chiave esterna.
 
 ---
 
@@ -905,4 +368,4 @@ Alcune operazioni admin usano **service role key** per bypass RLS:
 - **Release Date:** 2026-11-30
 - **Status:** In produzione
 
-Vedi [ROADMAP.md](ROADMAP.md) per features in sviluppo.
+Vedi [ROADMAP.md](ROADMAP.md) per i lavori aperti.

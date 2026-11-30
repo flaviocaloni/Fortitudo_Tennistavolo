@@ -1,5 +1,7 @@
 # 📧 Stato Sviluppo: Notifiche Email
 
+> **Aggiornamento 2026-11-30 (v1.3.0):** la **Parte B** è realizzata: la rimozione di una presenza campionato invia email e Telegram (`src/lib/actions/championships.ts`, pagina `/admin/campionato-notifiche`). Telegram è stato aggiunto con le migrazioni 0047–0051 (`src/lib/services/telegram-sender.ts`). Resta aperta la **Parte A** (notifica prenotazione evento), ancora ferma sulla configurazione Gmail OAuth. Il testo sotto è lo stato al 2026-09-30.
+
 **Data ultimo aggiornamento**: 2026-09-30
 **Stato**: 🟡 **IN PROGRESS** — Bloccato su configurazione Gmail OAuth (Step 1 di 6 in corso)
 
