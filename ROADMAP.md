@@ -17,6 +17,11 @@ Dettagli in [CHANGELOG.md](CHANGELOG.md).
 
 ## 🚧 Lavori aperti
 
+### 0. Sicurezza: interventi residui
+- **Cron auto-booking:** configurare la variabile `CRON_SECRET` su Vercel (Settings → Environment Variables, ambiente Production) e rifare il deploy. Senza, il cron giornaliero risponde 401 e l'auto-booking parte solo dal pulsante "Esegui ora" in `/sys/auto-booking`. Rinviato su decisione del 2026-12-01.
+- **Da decidere (cambiano capacità dei ruoli):** limitare le azioni degli admin sugli account superadmin; rate limit sulle API FITET pubbliche; allineare i controlli che escludono il superadmin.
+- **Pulizia DB (da confermare):** tabelle non più usate `admin_folders`, `admin_google_drive_files` (gestione file rimossa) e `bookings_backup_flavio_annullate` (backup manuale).
+
 ### 1. Notifiche email prenotazioni (priorità alta)
 - **Stato:** bloccato sull'autorizzazione Gmail OAuth.
 - Le notifiche campionato funzionano; mancano conferma prenotazione, reminder e promozione dalla lista d'attesa.
