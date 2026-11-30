@@ -38,11 +38,11 @@ export async function sendPasswordResetEmail(formData: FormData) {
 
   const supabase = await createClient();
 
-  // Usa VERCEL_URL se disponibile (Vercel lo inietta automaticamente)
-  // Altrimenti fallback a localhost per development
-  const siteUrl = process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : "http://localhost:3000";
+  // URL pubblico stabile dell'app; VERCEL_URL (URL della singola deployment)
+  // resta solo come ripiego, poi localhost in sviluppo
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${siteUrl}/auth/callback?next=/account/password`,
