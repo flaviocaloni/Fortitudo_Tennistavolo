@@ -10,6 +10,12 @@ import { sendNotificationTelegram } from "@/lib/services/telegram-sender";
 import { resolveNotificationRecipients, deduplicateRecipients } from "@/lib/services/recipients-resolver";
 import { getNotificationConfig } from "@/lib/supabase/notifications";
 
+/** Accetta solo percorsi interni ("/..."), mai URL esterni o "//host". */
+function safePath(value: FormDataEntryValue | null, fallback: string): string {
+  const v = typeof value === "string" ? value : "";
+  return v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : fallback;
+}
+
 function backWithError(path: string, message: string): never {
   redirect(`${path}?error=${encodeURIComponent(message)}`);
 }
@@ -20,7 +26,7 @@ export async function bookSlot(formData: FormData) {
   const slotId = String(formData.get("slot_id") ?? "");
   const sessionDate = String(formData.get("session_date") ?? "");
   const selectedParticipants = formData.get("selected_participants");
-  const from = String(formData.get("from") ?? "/calendario");
+  const from = safePath(formData.get("from"), "/calendario");
   const supabase = await createClient();
 
   const {
@@ -202,7 +208,7 @@ async function sendNotificationForBooking(
  *  Amatori e agonisti non possono agire su prenotazioni passate: solo l'admin può. */
 export async function cancelBooking(formData: FormData) {
   const bookingId = String(formData.get("booking_id") ?? "");
-  const from = String(formData.get("from") ?? "/prenotazioni");
+  const from = safePath(formData.get("from"), "/prenotazioni");
   const { supabase, user, profile } = await getSessionProfile();
   if (!user) redirect("/login");
 
