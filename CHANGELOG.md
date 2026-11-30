@@ -2,6 +2,14 @@
 
 Tutti i cambiamenti significativi del progetto sono documentati in questo file.
 
+## [Non rilasciato]
+
+### 🔐 Sicurezza
+- Migrazioni 0068–0071 applicate: le RPC `delete_championship_match`, `update_attendance_safe`, `auto_book_recurring_slots` e `refresh_championship_standings` non sono più eseguibili senza login; controlli di ruolo interni dove servono. Comportamento per ruolo invariato. Test in `supabase/tests/`.
+- Dipendenze aggiornate: `next` 16.4.6, `nodemailer` 10.6.2, `@types/nodemailer` 8; `npm audit` senza vulnerabilità.
+
+---
+
 ## [1.3.0] - 2026-11-30
 
 ### ✨ Nuove funzionalità
