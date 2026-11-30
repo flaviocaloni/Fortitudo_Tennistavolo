@@ -43,12 +43,12 @@ L'app sarà disponibile su `http://localhost:3000`
 
 Le migrazioni SQL devono essere eseguite nel [SQL Editor di Supabase](https://app.supabase.com/project/kzlnxnfwwfgqmqcvdyox/sql):
 
-1. Apri il file migration (es: `supabase/migrations/0031_get_team_players_with_profiles.sql`)
+1. Apri il file migration (es: `supabase/migrations/0067_lineup_letters_riserve.sql`)
 2. Copia tutto il contenuto
 3. Vai a Supabase Dashboard → SQL Editor
 4. Incolla e clicca "Run"
 
-**Migrazioni necessarie:** 0001 → 0031 (in ordine numerico)
+**Migrazioni necessarie:** 0001 → 0067 (in ordine numerico). Ogni script SQL manuale con `begin` deve terminare con `commit`.
 
 ---
 
@@ -65,7 +65,7 @@ tennistavolo-booking/
 │   │   └── utils/              # Utility functions
 │   └── styles/                 # Tailwind CSS
 ├── supabase/
-│   ├── migrations/             # SQL migrations (0001–0031+)
+│   ├── migrations/             # SQL migrations (0001–0067)
 │   └── config.toml             # CLI configuration
 ├── public/                     # Static assets
 ├── .env.example                # Template delle variabili di ambiente
@@ -132,7 +132,7 @@ Le credenziali sono memorizzate in due file persistenti:
 → Client-side usa solo chiave anonima
 
 ### "Migrazioni falliscono"
-→ Verifica ordine numerico (0001, 0002, ..., 0031)
+→ Verifica ordine numerico (0001, 0002, ..., 0067)
 → Controlla che la prima migration non sia stata già eseguita
 
 ### "Dev server non si connette a Supabase"

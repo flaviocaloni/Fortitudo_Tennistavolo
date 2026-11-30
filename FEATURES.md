@@ -1,6 +1,6 @@
-# Features Dettagliate — Versione 1.0.0
+# Features Dettagliate — Versione 1.3.0
 
-Documento completo di tutte le funzionalità implementate con esempi e istruzioni d'uso.
+Documento delle funzionalità implementate con esempi e istruzioni d'uso. Le novità della v1.3.0 sono nelle sezioni [Auto-booking](#auto-booking), [Convocazioni e formazioni](#convocazioni-e-formazioni), [FAQ e feedback](#faq-e-feedback), [Area sistema](#area-sistema-superadmin) e [Statistiche amministrative](#statistiche-amministrative). Gli esempi tabellari sono illustrativi.
 
 ---
 
@@ -10,10 +10,14 @@ Documento completo di tutte le funzionalità implementate con esempi e istruzion
 2. [Gestione Stagioni](#gestione-stagioni)
 3. [Slot e Calendario](#slot-e-calendario)
 4. [Prenotazioni](#prenotazioni)
-5. [Profilo Utente](#profilo-utente)
-6. [Campionati](#campionati)
-7. [Statistiche](#statistiche)
-8. [Amministrazione Utenti](#amministrazione-utenti)
+5. [Auto-booking](#auto-booking)
+6. [Profilo Utente](#profilo-utente)
+7. [Campionati](#campionati)
+8. [Convocazioni e formazioni](#convocazioni-e-formazioni)
+9. [Statistiche](#statistiche)
+10. [FAQ e feedback](#faq-e-feedback)
+11. [Amministrazione Utenti](#amministrazione-utenti)
+12. [Area sistema (superadmin)](#area-sistema-superadmin)
 
 ---
 
@@ -292,6 +296,17 @@ Note: Allenamento avanzato
 - 🗑️ **Cancella:** Rimuovi prenotazione
 - 📋 **Duplica:** Copia prenotazione per altra data
 - ⏳ **Waiting List:** Visualizza/gestisci lista d'attesa
+
+---
+
+## Auto-booking
+
+**Pagine:** `/calendario/auto-booking` (utente), `/sys/auto-booking` (superadmin).
+- Il superadmin abilita la funzione per singoli utenti.
+- L'utente sceglie gli slot ricorrenti da prenotare in automatico.
+- Il job (`src/lib/services/auto-booking-job.ts`) crea le prenotazioni su oggi + 30 giorni, senza duplicati.
+- Esecuzione: cron Vercel giornaliero alle 10:00 UTC, oppure pulsante "Esegui ora" in `/sys/auto-booking` con riepilogo (utenti, create, già presenti, fallite, errori).
+- Le regole di `check_booking_valid` valgono anche qui: limite settimanale, chiusure del centro, pubblico dello slot, overbooking.
 
 ---
 
@@ -612,6 +627,19 @@ Validazione: Somma must = 7 (altrimenti ❌ "Errore: punteggio invalido")
 
 ---
 
+## Convocazioni e formazioni
+
+**Pagine:** `/campionato/convocazioni` (utenti autenticati), dettaglio partita admin `/admin/campionato/[id]/partite/[matchId]`, `/admin/campionato/[id]/partite/formazioni`.
+- **Convocazioni** per partita (tabella `championship_match_convocations`).
+- Pagina convocazioni: prossima partita per squadra, ordinata per data e serie, con convocati e formazioni.
+- **Formazioni** (`championship_match_lineups`): lettera A, B, C, Riserva 1 (R1), Riserva 2 (R2) e doppio; copia dalla partita precedente.
+- Nomi di convocati e formazioni visibili a tutti gli utenti autenticati tramite RPC `SECURITY DEFINER` (la RLS di `profiles` li nasconderebbe).
+- Riepilogo convocazioni inviabile su Telegram dall'area admin.
+- Convocati mostrati anche nella vista giornata del calendario pubblico (`/calendario-pubblico/campionato/[date]`).
+- Impostazione **campionato corrente** con scorciatoia nell'area admin.
+
+---
+
 ## Statistiche
 
 **Accesso:**
@@ -653,43 +681,30 @@ Set: 5, Ott: 8, Nov: 7, Dic: 4
 
 **Pagina:** `/admin/statistiche`
 
-**Card 1: Riepilogo Stagione**
-```
-Prenotazioni Totali: 487
-Cancellazioni: 23
-Tasso Partecipazione Media: 89%
-Picco Orario: Lunedì 19:00
-```
+La pagina è un hub con un box per sezione:
 
-**Card 2: Andamento (Grafico Mesi)**
-```
-[Grafico stacked: prenotazioni, cancellazioni]
-```
+| Sezione | Pagina | Contenuto |
+|---|---|---|
+| 🏆 Classifiche allenamento (beta) | `/admin/statistiche/classifiche-allenamento` | % allenamento per utente sugli slot ricorrenti |
+| 🎉 Eventi extra (beta) | `/admin/statistiche/eventi-extra` | Open day, tornei, pizzate |
+| 📊 Riepilogo prenotazioni | `/admin/statistiche/prenotazioni` | Statistiche per utente, ricerca per nome |
+| 🏥 Certificati medici | `/admin/statistiche/certificati` | Scadenze e stato |
+| 📈 Grafico prenotazioni | `/admin/statistiche/booking-chart` | Trend per stagione e periodo |
+| 🍕 Statistiche pizza | `/admin/statistiche/pizza` | Slot, prenotazioni, partecipanti |
+| 📋 Riepilogo convocazioni | `/admin/statistiche/convocazioni` | Convocazioni per periodo e squadra |
 
-**Card 3: Riepilogo per Utente**
+**Classifiche allenamento (beta):**
+- Filtri: periodo (default inizio stagione corrente → oggi), tipologia (amatori/agonisti), uno o più utenti.
+- Solo prenotazioni su slot ricorrenti; le annullate non contano come allenamento.
+- Slot potenziali = limite settimanale × settimane del periodo; % allenamento = allenamenti / slot potenziali (può superare 100% con overbooking).
+- Semaforo sulla %: rosso < 50, giallo 50–79, verde ≥ 80.
+- Tutte le colonne sono ordinabili (clic sull'intestazione, secondo clic inverte).
+- Grafici: andamento mensile e distribuzione utenti per fascia (< 50, 50–79, 80–94, ≥ 95%).
+- Stampa / PDF su A4 verticale con layout desktop, colori e grafici.
 
-**Tabella:**
-```
-| Utente | Ruolo | Prenotazioni | Cancellazioni | % Partecipazione | Squadra |
-|--------|-------|--------------|----------------|------------------|---------|
-| Mario Rossi | Agonista | 12 | 1 | 92% | Fortitudo A |
-| Elena Bianchi | Amatore | 8 | 3 | 73% | — |
-```
+**Eventi extra (beta):** riepilogo per categoria (open day e torneo riconosciuti dal titolo, pizzata = slot PIZZA) e tabella eventi con partecipanti, capienza, % riempimento, annullate e overbooking.
 
-**Filtri:**
-- Ruolo: [All/Agonista/Amatore]
-- Squadra: [All + squadre attive]
-- Stagione: [Dropdown]
-- Ricerca: [Text] nome/email
-- [Filtra]
-
-**Azioni Tabella:**
-- Click riga → Storico prenotazioni utente
-- 📊 Export CSV (opzionale)
-
-**Card 4: Certificati Medici**
-
-**Report:**
+**Certificati Medici — esempio report:**
 ```
 Validi: 45 (90%)
 In Scadenza (0–30 giorni): 3 (6%)
@@ -704,6 +719,22 @@ In Scadenza:
 ├─ Francesca Marini (scade 12/09/2026)
 └─ Paolo Gallo (scade 20/09/2026)
 ```
+
+---
+
+## FAQ e feedback
+
+### FAQ
+**Pagina:** `/faq` — domande e risposte filtrate per ruolo (amatore, agonista, admin), incluse le voci su feedback e riserve R1/R2.
+
+### Feedback utenti
+**Pagine:** `/feedback` (utente), `/admin/feedback` e `/admin/feedback/configurazione` (admin).
+- Pollice su/giù con nota facoltativa, da qualsiasi pagina tramite widget.
+- Categorie: Bug, Risultato inatteso, Suggerimento, Altro (classificazione automatica per parole chiave, modificabile dall'admin).
+- Stati: Nuovo, Visto, Risolto, Archiviato (archiviati nascosti di default).
+- Limite di 10 feedback all'ora per utente.
+- Notifica Telegram configurabile: disattiva, solo negativi, tutti.
+- La funzione è **disattiva di default** e si attiva dalla configurazione admin.
 
 ---
 
@@ -859,11 +890,19 @@ Alcune operazioni admin usano **service role key** per bypass RLS:
 
 ---
 
+## Area sistema (superadmin)
+
+**Pagine:** `/sys`, `/sys/auto-booking`, `/sys/google-oauth`. Accesso solo superadmin (`src/app/sys/layout.tsx`).
+- Esecuzione manuale del job auto-booking.
+- Stato dell'autorizzazione Google OAuth per l'invio email.
+- Il superadmin può assegnare i ruoli admin e superadmin e modificare il limite settimanale (migrazione 0063).
+
+---
+
 ## Versione Info
 
-- **Versione:** 1.0.0
-- **Release Date:** 2026-09-06
-- **Status:** Stabile – Production Ready
-- **Prossima:** 1.1.0 (Email Notifications)
+- **Versione:** 1.3.0
+- **Release Date:** 2026-11-30
+- **Status:** In produzione
 
 Vedi [ROADMAP.md](ROADMAP.md) per features in sviluppo.

@@ -1,5 +1,35 @@
 # Report Amministrativi Avanzati
 
+> Aggiornato alla v1.3.0 (2026-11-30). L'hub `/admin/statistiche` raccoglie tutte le sezioni; le nuove sono descritte qui sotto, quelle storiche seguono.
+
+## 🏆 Classifiche allenamento (beta)
+
+**Pagina:** `/admin/statistiche/classifiche-allenamento` · **Codice:** `src/app/admin/statistiche/classifiche-allenamento/page.tsx`
+
+- **Filtri (GET):** data inizio (default inizio stagione corrente), data fine (default oggi), tipologia, uno o più utenti. L'ordinamento (`ord`, `dir`) resta nell'URL insieme ai filtri.
+- **Base dati:** solo prenotazioni su slot `RECURRING`; le annullate sono contate a parte.
+- **Metriche per utente:** slot potenziali (limite settimanale × settimane), allenamenti effettuati, annullate, % annullate, overbooking, media a settimana, % allenamento.
+- **Riepilogo:** allenamenti effettuati, slot potenziali, % complessiva.
+- **Grafici:** andamento mensile; distribuzione utenti per fascia di % allenamento (< 50, 50–79, 80–94, ≥ 95%), calcolata sul gruppo filtrato.
+- **Semaforo:** rosso < 50%, giallo 50–79%, verde ≥ 80%.
+- **Stampa / PDF:** A4 verticale, layout desktop scalato, colori e grafici preservati, pulsanti nascosti.
+- **Limite noto:** gli slot potenziali sono stimati dal limite settimanale; il calcolo sul calendario reale è in [ROADMAP.md](ROADMAP.md).
+
+## 🎉 Eventi extra (beta)
+
+**Pagina:** `/admin/statistiche/eventi-extra`
+
+- Periodo filtrabile (default stagione corrente).
+- Categorie: Pizzata (slot `PIZZA`), Open day e Torneo (dal titolo), Altro evento.
+- Per evento: partecipanti (somma dei partecipanti selezionati sulle prenotazioni attive), capienza, % riempimento, annullate, overbooking.
+- Stampa / PDF disponibile.
+
+## 📋 Riepilogo convocazioni
+
+**Pagina:** `/admin/statistiche/convocazioni` — convocazioni per periodo e squadra, incluse le partite senza convocati.
+
+---
+
 ## 📊 Andamento Prenotazioni
 
 Sezione nella pagina `/statistiche` che visualizza l'andamento di **tutte le prenotazioni** con filtri per periodo.

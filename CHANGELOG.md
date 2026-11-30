@@ -2,6 +2,52 @@
 
 Tutti i cambiamenti significativi del progetto sono documentati in questo file.
 
+## [1.3.0] - 2026-11-30
+
+### ✨ Nuove funzionalità
+- **Convocazioni campionato** (0058): convocazioni per partita, pagina statistiche convocazioni con filtri per periodo e squadra, pagina pubblica "convocazioni" con la prossima partita per squadra ordinata per data e serie.
+- **Formazioni** (0059–0061, 0067): lettere A/B/C, riserve R1/R2, doppio; copia dalla partita precedente; convocati e formazioni con nomi visibili agli utenti autenticati tramite RPC `SECURITY DEFINER`.
+- **Riepilogo convocazioni su Telegram** dall'area admin.
+- **Campionato corrente** come impostazione, con scorciatoia admin; convocati nella vista giornata del calendario pubblico.
+- **FAQ per ruolo** (`/faq`).
+- **Feedback utenti** (0062): pollice su/giù con nota, categorie (bug, risultato inatteso, suggerimento, altro), stati, notifica Telegram configurabile, archivio nascosto di default; disattivo di default.
+- **Visibilità calendario** "settimana successiva dal sabato" in alternativa ai N giorni in avanti.
+- **Auto-booking**: cron giornaliero (10:00 UTC) con service role; pulsante superadmin "Esegui ora" in `/sys/auto-booking` con riepilogo esito.
+- **Gestione ruoli superadmin** (0063): il superadmin può assegnare ruoli admin/superadmin e modificare il limite settimanale.
+- **Statistiche: Classifiche allenamento** (beta): % allenamento per utente sugli slot ricorrenti, filtri periodo/tipologia/utenti, default dall'inizio stagione a oggi, semaforo, colonne ordinabili, distribuzione per fascia (<50, 50–79, 80–94, ≥95%), stampa PDF A4 verticale con grafici.
+- **Statistiche: Eventi extra** (beta): open day, tornei, pizzate con partecipanti, riempimento e annullamenti.
+- **Popup partecipanti slot**: contatori amatori/agonisti, tipologia colorata (amatori blu, agonisti rosso), nomi sempre in nero.
+- Footer del sito con link allo shop.
+
+### 🐛 Bug fix
+- **Chiusure del centro** di nuovo applicate a tutte le prenotazioni, anche automatiche (0065).
+- **Overbooking su slot ricorrenti** ripristinato in `check_booking_valid` (0066).
+- **Creazione utenti**: `handle_new_user` valorizza `profiles.email` (0064); messaggi di errore Supabase visibili; aggiornamenti profilo via service role.
+- Auto-booking cron non leggeva gli utenti per via della RLS.
+- Etichette giorni nella pagina auto-booking (0 = domenica).
+- Stato del form feedback admin non aggiornato dopo il salvataggio.
+- Mese non valido nella colonna data del calendario campionato.
+- Date convocazioni formattate in UTC come il calendario.
+- Conteggio partite completate basato sullo stato `COMPLETED`.
+- URL relative degli asset FITET nel contenuto proxy.
+- Query convocazioni: relazione ambigua e join annidati sostituiti da due passi.
+
+### 🔧 Miglioramenti tecnici
+- Runtime Node.js 24.x.
+- `getSessionProfile()` memoizzata per richiesta con `cache()` di React (P1 dell'analisi performance).
+- Helper condivisi per le statistiche admin (`src/lib/statistiche/helpers.ts`) e pulsante di stampa riutilizzabile.
+- Rimosso il link "Calendario Avanzato" dalla navbar superadmin.
+
+### 📚 Documentazione
+- README, FEATURES, ADMIN_REPORTS, ROADMAP e CLAUDE.md aggiornati alla v1.3.0.
+- Analisi in `docs/`: performance (P1–P6), feedback utenti, eliminazione utenti (problema aperto).
+- Skill di progetto `test-pagine-ruoli` con la checklist per i quattro ruoli.
+
+### 🗄️ Migrazioni da applicare
+0058 → 0067, in ordine, nel SQL Editor di Supabase.
+
+---
+
 ## [1.2.0] - 2026-10-08
 
 ### ✨ Nuove Funzionalità
@@ -115,6 +161,7 @@ Questo progetto segue [Semantic Versioning](https://semver.org/):
 | 1.0.0 | 2026-09-30 | MVP iniziale |
 | 1.1.0 | 2026-10-05 | Championship improvements + RLS fixes |
 | 1.2.0 | 2026-10-08 | Timezone fixes + UI improvements |
+| 1.3.0 | 2026-11-30 | Convocazioni e formazioni, feedback, FAQ, auto-booking, statistiche allenamento |
 
 ---
 
