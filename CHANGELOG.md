@@ -13,7 +13,7 @@ Tutti i cambiamenti significativi del progetto sono documentati in questo file.
 - Migrazione 0075: inserimenti nei log notifiche solo da utenti autenticati.
 - Supabase Auth: registrazione pubblica disattivata (nuovi utenti solo da `/admin/utenti`).
 - Rimosse le API non usate `/api/internal/process-notifications` e `/api/fitet/debug`.
-- Cron auto-booking in GET con `CRON_SECRET` (variabile da configurare su Vercel).
+- Cron auto-booking in GET con `CRON_SECRET`, configurato su Vercel il 2026-12-01: il job giornaliero (10:00 UTC) è di nuovo attivo.
 - Header HTTP di sicurezza; escape dei valori in email e Telegram; redirect solo verso percorsi interni; link di reset password su `NEXT_PUBLIC_SITE_URL`.
 
 ---
