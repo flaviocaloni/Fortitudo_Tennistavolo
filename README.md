@@ -231,7 +231,7 @@ Le migrazioni sono in `supabase/migrations/` (0001 → 0067) e vanno eseguite **
 - [ADMIN_REPORTS.md](ADMIN_REPORTS.md) — statistiche e report admin
 - [ROADMAP.md](ROADMAP.md) — lavori aperti
 - [CLAUDE.md](CLAUDE.md) — setup per Claude Code
-- [docs/](docs/) — analisi tecniche (performance, feedback, eliminazione utenti); documenti storici in [docs/archivio/](docs/archivio/)
+- [docs/](docs/) — analisi tecniche (sicurezza, performance, feedback, eliminazione utenti); documenti storici in [docs/archivio/](docs/archivio/)
 
 ---
 

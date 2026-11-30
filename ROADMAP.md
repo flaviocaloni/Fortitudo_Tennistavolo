@@ -17,8 +17,9 @@ Dettagli in [CHANGELOG.md](CHANGELOG.md).
 
 ## 🚧 Lavori aperti
 
-### 0. Sicurezza: interventi residui
-- **Da decidere (cambiano capacità dei ruoli):** limitare le azioni degli admin sugli account superadmin; rate limit sulle API FITET pubbliche; allineare i controlli che escludono il superadmin.
+### 0. Sicurezza
+- Interventi applicati: [docs/analisi-sicurezza.md](docs/analisi-sicurezza.md).
+- I punti ancora aperti sono tracciati in un documento riservato locale, non pubblicato.
 - **Pulizia DB (da confermare):** tabelle non più usate `admin_folders`, `admin_google_drive_files` (gestione file rimossa) e `bookings_backup_flavio_annullate` (backup manuale).
 
 ### 1. Notifiche email prenotazioni (priorità alta)
