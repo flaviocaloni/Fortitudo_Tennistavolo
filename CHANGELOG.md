@@ -10,6 +10,8 @@ Tutti i cambiamenti significativi del progetto sono documentati in questo file.
 - Migrazione 0072: `protect_profile_fields` v2 — solo il superadmin gestisce i ruoli admin/superadmin; amatori e agonisti possono modificare solo il proprio nome.
 - Migrazione 0073: trigger `bookings_protect_updates` — amatori e agonisti possono solo cancellare proprie prenotazioni future.
 - Migrazione 0074: RPC con i nomi dei giocatori solo per utenti autenticati.
+- Migrazione 0075: inserimenti nei log notifiche solo da utenti autenticati.
+- Supabase Auth: registrazione pubblica disattivata (nuovi utenti solo da `/admin/utenti`).
 - Rimosse le API non usate `/api/internal/process-notifications` e `/api/fitet/debug`.
 - Cron auto-booking in GET con `CRON_SECRET` (variabile da configurare su Vercel).
 - Header HTTP di sicurezza; escape dei valori in email e Telegram; redirect solo verso percorsi interni; link di reset password su `NEXT_PUBLIC_SITE_URL`.
