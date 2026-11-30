@@ -1,6 +1,10 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { SupabaseClient } from "@supabase/supabase-js";
 
+/** Escape dei valori inseriti nell'HTML delle email (nomi e titoli sono testo libero). */
+const esc = (v: unknown) =>
+  String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 export interface EmailPayload {
   to: string;
   subject: string;
@@ -163,16 +167,16 @@ export async function buildBookingNotificationEmail(
         </div>
         <div class="content">
           <p>Ciao,</p>
-          <p><strong>${booking.userName}</strong> ha appena prenotato uno slot non ricorrente.</p>
+          <p><strong>${esc(booking.userName)}</strong> ha appena prenotato uno slot non ricorrente.</p>
 
           <div class="detail">
-            <span class="detail-label">📅 Allenamento:</span> ${booking.slotTitle}
+            <span class="detail-label">📅 Allenamento:</span> ${esc(booking.slotTitle)}
           </div>
           <div class="detail">
-            <span class="detail-label">📍 Data:</span> ${dateFormatted}
+            <span class="detail-label">📍 Data:</span> ${esc(dateFormatted)}
           </div>
           <div class="detail">
-            <span class="detail-label">⏰ Orario:</span> ${booking.startTime} — ${booking.endTime}
+            <span class="detail-label">⏰ Orario:</span> ${esc(booking.startTime)} — ${esc(booking.endTime)}
           </div>
 
           <p style="margin-top: 20px;">

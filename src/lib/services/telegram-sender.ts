@@ -1,5 +1,9 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 
+/** Escape per parse_mode HTML di Telegram (nomi e titoli sono testo libero). */
+const esc = (v: unknown) =>
+  String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 export interface TelegramPayload {
   bookingTitle: string;
   userName: string;
@@ -165,11 +169,11 @@ function buildTelegramMessage(payload: TelegramPayload): string {
   if (payload.notificationType === "attendance_removed") {
     return `⛔ <b>Rimozione Presenza Partita</b>
 
-<b>Giocatore:</b> ${payload.userName}
-<b>Squadra:</b> ${payload.teamName}
-<b>Avversario:</b> ${payload.opponentName}
-<b>Data Evento:</b> ${payload.sessionDate}
-<b>Data Registrazione:</b> ${registrationDateFormatted}
+<b>Giocatore:</b> ${esc(payload.userName)}
+<b>Squadra:</b> ${esc(payload.teamName)}
+<b>Avversario:</b> ${esc(payload.opponentName)}
+<b>Data Evento:</b> ${esc(payload.sessionDate)}
+<b>Data Registrazione:</b> ${esc(registrationDateFormatted)}
 
 ⚠️ L'agonista ha rimosso la propria presenza!`;
   }
@@ -177,10 +181,10 @@ function buildTelegramMessage(payload: TelegramPayload): string {
   // Template per prenotazione evento (default)
   return `🎾 <b>Prenotazione Confermata</b>
 
-<b>Giocatore:</b> ${payload.userName}
-<b>Slot:</b> ${payload.slotName}
-<b>Data Evento:</b> ${payload.sessionDate}
-<b>Data Registrazione:</b> ${registrationDateFormatted}
+<b>Giocatore:</b> ${esc(payload.userName)}
+<b>Slot:</b> ${esc(payload.slotName)}
+<b>Data Evento:</b> ${esc(payload.sessionDate)}
+<b>Data Registrazione:</b> ${esc(registrationDateFormatted)}
 
 ✅ La prenotazione è confermata!`;
 }
